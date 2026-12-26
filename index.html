@@ -1,0 +1,912 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Calendario" />
+  <title>Calendario & Rutina</title>
+  <style>
+    :root {
+      --bg: #0a0a0d;
+      --surface: #141419;
+      --surface-2: #1c1c24;
+      --border: #272732;
+      --text: #f4f4f6;
+      --muted: #8e8e9a;
+      --accent: #6366f1;
+      --accent-soft: rgba(99, 102, 241, 0.16);
+      --danger: #ef4444;
+      --danger-soft: rgba(239, 68, 68, 0.15);
+      --safe-top: env(safe-area-inset-top, 12px);
+      --safe-bottom: env(safe-area-inset-bottom, 12px);
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, sans-serif;
+      height: 100dvh;
+      overflow: hidden;
+    }
+
+    .app {
+      max-width: 430px;
+      height: 100dvh;
+      margin: 0 auto;
+      display: flex;
+      flex-direction: column;
+      padding-top: var(--safe-top);
+    }
+
+    .content {
+      flex: 1;
+      overflow-y: auto;
+      padding: 12px 14px 24px;
+      -webkit-overflow-scrolling: touch;
+    }
+
+    .view {
+      display: none;
+    }
+    .view.active {
+      display: block;
+    }
+
+    /* Header de Mes */
+    .cal-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 12px;
+    }
+
+    .cal-title {
+      font-size: 16px;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+
+    .cal-controls {
+      display: flex;
+      gap: 6px;
+      align-items: center;
+    }
+
+    .icon-btn {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      color: var(--text);
+      border-radius: 10px;
+      height: 32px;
+      min-width: 32px;
+      padding: 0 10px;
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .icon-btn:active {
+      background: var(--surface-2);
+    }
+
+    /* Cuadrícula Cuadrada del Calendario */
+    .weekdays {
+      display: grid;
+      grid-template-columns: repeat(7, 1fr);
+      gap: 5px;
+      margin-bottom: 5px;
+      text-align: center;
+    }
+
+    .weekday {
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--muted);
+      text-transform: uppercase;
+    }
+
+    .days-grid {
+      display: grid;
+      grid-template-columns: repeat(7, 1fr);
+      gap: 5px;
+      margin-bottom: 18px;
+    }
+
+    .day-cell {
+      aspect-ratio: 1 / 1;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 14px;
+      font-weight: 600;
+      position: relative;
+      cursor: pointer;
+      user-select: none;
+      transition: transform 0.08s ease, background 0.15s ease;
+    }
+
+    .day-cell:active {
+      transform: scale(0.94);
+    }
+
+    .day-cell.empty {
+      background: transparent;
+      border-color: transparent;
+      cursor: default;
+    }
+
+    .day-cell.today {
+      border-color: var(--accent);
+      box-shadow: inset 0 0 0 1px var(--accent);
+    }
+
+    .day-cell.crossed {
+      background: var(--danger-soft);
+      border-color: rgba(239, 68, 68, 0.45);
+      color: var(--muted);
+    }
+
+    .day-cell.crossed::after {
+      content: "";
+      position: absolute;
+      width: 72%;
+      height: 2.5px;
+      background: var(--danger);
+      border-radius: 2px;
+      transform: rotate(-35deg);
+    }
+
+    /* Secciones y Tarjetas */
+    .section-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 10px;
+    }
+
+    .section-label {
+      font-size: 12px;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--muted);
+    }
+
+    .badge {
+      font-size: 11px;
+      font-weight: 700;
+      padding: 2px 8px;
+      border-radius: 999px;
+      background: var(--surface-2);
+      color: var(--muted);
+    }
+
+    .day-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 12px;
+      margin-bottom: 10px;
+    }
+
+    .day-card-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 8px;
+    }
+
+    .day-card-title {
+      font-size: 13px;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--text);
+    }
+
+    .add-task-btn {
+      background: var(--accent-soft);
+      color: #a5b4fc;
+      border: 1px solid rgba(99, 102, 241, 0.35);
+      border-radius: 8px;
+      padding: 5px 10px;
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .empty-hint {
+      font-size: 12px;
+      color: var(--muted);
+      padding: 4px 0;
+    }
+
+    /* Tareas Desplegables */
+    .task-item {
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      margin-top: 7px;
+      overflow: hidden;
+    }
+
+    .task-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 10px 11px;
+      cursor: pointer;
+      gap: 8px;
+    }
+
+    .task-title-wrap {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      min-width: 0;
+    }
+
+    .chevron {
+      font-size: 11px;
+      color: var(--muted);
+      transition: transform 0.18s ease;
+      flex-shrink: 0;
+    }
+
+    .task-item.open .chevron {
+      transform: rotate(90deg);
+      color: var(--text);
+    }
+
+    .task-title {
+      font-size: 13px;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.03em;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .task-body {
+      display: none;
+      padding: 0 11px 11px;
+      border-top: 1px solid var(--border);
+    }
+
+    .task-item.open .task-body {
+      display: block;
+    }
+
+    .task-desc {
+      font-size: 13px;
+      line-height: 1.45;
+      color: #d4d4dc;
+      white-space: pre-wrap;
+      padding-top: 9px;
+    }
+
+    .task-actions {
+      display: flex;
+      justify-content: flex-end;
+      gap: 8px;
+      margin-top: 10px;
+    }
+
+    .mini-btn {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      color: var(--text);
+      border-radius: 7px;
+      padding: 5px 10px;
+      font-size: 11px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .mini-btn.danger {
+      color: #fca5a5;
+      border-color: rgba(239, 68, 68, 0.35);
+      background: var(--danger-soft);
+    }
+
+    /* Notas */
+    .note-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 12px;
+      margin-bottom: 12px;
+    }
+
+    .note-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 8px;
+    }
+
+    .note-label {
+      font-size: 12px;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+    }
+
+    .note-textarea {
+      width: 100%;
+      min-height: 108px;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px;
+      color: var(--text);
+      font-family: inherit;
+      font-size: 16px;
+      line-height: 1.4;
+      resize: vertical;
+      outline: none;
+    }
+
+    .note-textarea:focus {
+      border-color: var(--accent);
+    }
+
+    /* Barra de Navegación Inferior */
+    .tab-bar {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      background: var(--surface);
+      border-top: 1px solid var(--border);
+      padding: 8px 10px calc(8px + var(--safe-bottom));
+      gap: 8px;
+    }
+
+    .tab-btn {
+      background: transparent;
+      border: none;
+      color: var(--muted);
+      font-size: 12px;
+      font-weight: 700;
+      padding: 8px 4px;
+      border-radius: 10px;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 3px;
+    }
+
+    .tab-btn.active {
+      background: var(--surface-2);
+      color: var(--text);
+    }
+
+    /* Modal para Crear / Editar Tarea */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.72);
+      display: none;
+      align-items: flex-end;
+      justify-content: center;
+      z-index: 50;
+    }
+
+    .modal-backdrop.active {
+      display: flex;
+    }
+
+    .modal {
+      width: 100%;
+      max-width: 430px;
+      background: var(--surface);
+      border-top: 1px solid var(--border);
+      border-radius: 18px 18px 0 0;
+      padding: 16px 16px calc(18px + var(--safe-bottom));
+    }
+
+    .modal-title {
+      font-size: 14px;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      margin-bottom: 12px;
+    }
+
+    .field-label {
+      display: block;
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      color: var(--muted);
+      margin-bottom: 5px;
+    }
+
+    .input, .textarea {
+      width: 100%;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px 12px;
+      color: var(--text);
+      font-family: inherit;
+      font-size: 16px;
+      outline: none;
+      margin-bottom: 12px;
+    }
+
+    .textarea {
+      min-height: 96px;
+      resize: vertical;
+    }
+
+    .modal-actions {
+      display: flex;
+      gap: 8px;
+      justify-content: flex-end;
+    }
+
+    .btn-primary {
+      background: var(--accent);
+      color: #fff;
+      border: none;
+      border-radius: 10px;
+      padding: 10px 16px;
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .btn-secondary {
+      background: var(--surface-2);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px 14px;
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <main class="content">
+      <!-- APARTADO 1: CALENDARIO -->
+      <section id="view-calendar" class="view active">
+        <div class="cal-header">
+          <div id="cal-month-title" class="cal-title"></div>
+          <div class="cal-controls">
+            <button class="icon-btn" id="btn-prev-month" aria-label="Mes anterior">‹</button>
+            <button class="icon-btn" id="btn-today">Hoy</button>
+            <button class="icon-btn" id="btn-next-month" aria-label="Mes siguiente">›</button>
+          </div>
+        </div>
+
+        <div class="weekdays">
+          <div class="weekday">L</div>
+          <div class="weekday">M</div>
+          <div class="weekday">X</div>
+          <div class="weekday">J</div>
+          <div class="weekday">V</div>
+          <div class="weekday">S</div>
+          <div class="weekday">D</div>
+        </div>
+
+        <div id="days-grid" class="days-grid"></div>
+
+        <div class="section-bar">
+          <span id="today-routine-label" class="section-label">RUTINA DE HOY</span>
+          <span id="today-routine-count" class="badge">0</span>
+        </div>
+        <div id="today-routine-list"></div>
+      </section>
+
+      <!-- APARTADO 2: RUTINA SEMANAL -->
+      <section id="view-routine" class="view">
+        <div class="section-bar">
+          <span class="section-label">RUTINA SEMANAL FIJA</span>
+          <span class="badge">Lunes – Domingo</span>
+        </div>
+        <div id="routine-days-container"></div>
+      </section>
+
+      <!-- APARTADO 3: 3 NOTAS -->
+      <section id="view-notes" class="view">
+        <div class="section-bar">
+          <span class="section-label">NOTAS RÁPIDAS</span>
+          <span class="badge">Autoguardado</span>
+        </div>
+        <div id="notes-container"></div>
+      </section>
+    </main>
+
+    <nav class="tab-bar">
+      <button class="tab-btn active" data-target="view-calendar">
+        <span>Calendario</span>
+      </button>
+      <button class="tab-btn" data-target="view-routine">
+        <span>Rutina</span>
+      </button>
+      <button class="tab-btn" data-target="view-notes">
+        <span>Notas</span>
+      </button>
+    </nav>
+  </div>
+
+  <!-- MODAL AÑADIR / EDITAR TAREA -->
+  <div id="task-modal" class="modal-backdrop">
+    <div class="modal">
+      <div id="modal-title" class="modal-title">NUEVA TAREA</div>
+      <label class="field-label" for="input-task-title">TAREA</label>
+      <input id="input-task-title" class="input" type="text" placeholder="Ej. Entrenar, Estudiar alemán..." />
+
+      <label class="field-label" for="input-task-desc">CÓMO HACERLA (OPCIONAL)</label>
+      <textarea id="input-task-desc" class="textarea" placeholder="Escribe los pasos o detalles aquí..."></textarea>
+
+      <div class="modal-actions">
+        <button id="btn-cancel-task" class="btn-secondary">Cancelar</button>
+        <button id="btn-save-task" class="btn-primary">Guardar</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const DAYS = ["Lunes", "Martes", "Miércoles", "Jueves", "Viernes", "Sábado", "Domingo"];
+    const MONTHS = [
+      "Enero", "Febrero", "Marzo", "Abril", "Mayo", "Junio",
+      "Julio", "Agosto", "Septiembre", "Octubre", "Noviembre", "Diciembre"
+    ];
+
+    const KEYS = {
+      crossed: "mini_cal_crossed_v2",
+      routine: "mini_cal_routine_v2",
+      notes: "mini_cal_notes_v2"
+    };
+
+    let crossedDays = JSON.parse(localStorage.getItem(KEYS.crossed) || "{}");
+    let routine = JSON.parse(localStorage.getItem(KEYS.routine) || "null") || {
+      0: [], 1: [], 2: [], 3: [], 4: [], 5: [], 6: []
+    };
+    let notes = JSON.parse(localStorage.getItem(KEYS.notes) || "null") || ["", "", ""];
+
+    const now = new Date();
+    let viewYear = now.getFullYear();
+    let viewMonth = now.getMonth();
+
+    let editingDay = null;
+    let editingIndex = null;
+    const confirmTimers = {};
+
+    function saveAll() {
+      localStorage.setItem(KEYS.crossed, JSON.stringify(crossedDays));
+      localStorage.setItem(KEYS.routine, JSON.stringify(routine));
+      localStorage.setItem(KEYS.notes, JSON.stringify(notes));
+    }
+
+    function escapeHTML(str) {
+      return String(str)
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+    }
+
+    function formatDateKey(y, m, d) {
+      return `${y}-${String(m + 1).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
+    }
+
+    function getMondayIndex(date) {
+      return (date.getDay() + 6) % 7;
+    }
+
+    /* RENDER CALENDARIO */
+    function renderCalendar() {
+      const titleEl = document.getElementById("cal-month-title");
+      const gridEl = document.getElementById("days-grid");
+      titleEl.textContent = `${MONTHS[viewMonth]} ${viewYear}`;
+      gridEl.innerHTML = "";
+
+      const firstDay = new Date(viewYear, viewMonth, 1);
+      const startOffset = getMondayIndex(firstDay);
+      const daysInMonth = new Date(viewYear, viewMonth + 1, 0).getDate();
+      const todayKey = formatDateKey(now.getFullYear(), now.getMonth(), now.getDate());
+
+      for (let i = 0; i < startOffset; i++) {
+        const empty = document.createElement("div");
+        empty.className = "day-cell empty";
+        gridEl.appendChild(empty);
+      }
+
+      for (let d = 1; d <= daysInMonth; d++) {
+        const key = formatDateKey(viewYear, viewMonth, d);
+        const cell = document.createElement("div");
+        cell.className = "day-cell";
+        if (key === todayKey) cell.classList.add("today");
+        if (crossedDays[key]) cell.classList.add("crossed");
+        cell.textContent = d;
+
+        cell.addEventListener("click", () => {
+          if (crossedDays[key]) {
+            delete crossedDays[key];
+          } else {
+            crossedDays[key] = true;
+          }
+          saveAll();
+          renderCalendar();
+        });
+
+        gridEl.appendChild(cell);
+      }
+
+      renderTodayRoutine();
+    }
+
+    function renderTodayRoutine() {
+      const todayIdx = getMondayIndex(new Date());
+      const tasks = routine[todayIdx] || [];
+      document.getElementById("today-routine-label").textContent = `RUTINA DE HOY (${DAYS[todayIdx].toUpperCase()})`;
+      document.getElementById("today-routine-count").textContent = tasks.length;
+
+      const container = document.getElementById("today-routine-list");
+      container.innerHTML = "";
+
+      if (tasks.length === 0) {
+        container.innerHTML = `<div class="day-card"><div class="empty-hint">No tienes tareas asignadas para hoy.</div></div>`;
+        return;
+      }
+
+      tasks.forEach((task) => {
+        const item = document.createElement("div");
+        item.className = "task-item";
+        const hasDesc = task.desc && task.desc.trim().length > 0;
+
+        item.innerHTML = `
+          <div class="task-head">
+            <div class="task-title-wrap">
+              <span class="chevron">${hasDesc ? "▸" : "•"}</span>
+              <span class="task-title">${escapeHTML(task.title)}</span>
+            </div>
+          </div>
+          ${hasDesc ? `<div class="task-body"><div class="task-desc">${escapeHTML(task.desc)}</div></div>` : ""}
+        `;
+
+        if (hasDesc) {
+          item.querySelector(".task-head").addEventListener("click", () => {
+            item.classList.toggle("open");
+          });
+        }
+
+        container.appendChild(item);
+      });
+    }
+
+    /* RENDER RUTINA SEMANAL */
+    function renderRoutine() {
+      const container = document.getElementById("routine-days-container");
+      container.innerHTML = "";
+
+      DAYS.forEach((dayName, dayIdx) => {
+        const tasks = routine[dayIdx] || [];
+        const card = document.createElement("div");
+        card.className = "day-card";
+
+        card.innerHTML = `
+          <div class="day-card-header">
+            <span class="day-card-title">${dayName}</span>
+            <button class="add-task-btn" data-day="${dayIdx}">+ Añadir tarea</button>
+          </div>
+          <div class="day-tasks"></div>
+        `;
+
+        card.querySelector(".add-task-btn").addEventListener("click", () => {
+          openTaskModal(dayIdx, null);
+        });
+
+        const listEl = card.querySelector(".day-tasks");
+        if (tasks.length === 0) {
+          listEl.innerHTML = `<div class="empty-hint">Sin tareas configuradas</div>`;
+        } else {
+          tasks.forEach((task, taskIdx) => {
+            const item = document.createElement("div");
+            item.className = "task-item";
+            const hasDesc = task.desc && task.desc.trim().length > 0;
+
+            item.innerHTML = `
+              <div class="task-head">
+                <div class="task-title-wrap">
+                  <span class="chevron">▸</span>
+                  <span class="task-title">${escapeHTML(task.title)}</span>
+                </div>
+              </div>
+              <div class="task-body">
+                <div class="task-desc">${hasDesc ? escapeHTML(task.desc) : "Sin instrucciones adicionales."}</div>
+                <div class="task-actions">
+                  <button class="mini-btn btn-edit">Editar</button>
+                  <button class="mini-btn danger btn-del">Eliminar</button>
+                </div>
+              </div>
+            `;
+
+            item.querySelector(".task-head").addEventListener("click", () => {
+              item.classList.toggle("open");
+            });
+
+            item.querySelector(".btn-edit").addEventListener("click", (e) => {
+              e.stopPropagation();
+              openTaskModal(dayIdx, taskIdx);
+            });
+
+            item.querySelector(".btn-del").addEventListener("click", (e) => {
+              e.stopPropagation();
+              routine[dayIdx].splice(taskIdx, 1);
+              saveAll();
+              renderRoutine();
+              renderTodayRoutine();
+            });
+
+            listEl.appendChild(item);
+          });
+        }
+
+        container.appendChild(card);
+      });
+    }
+
+    /* MODAL TAREA */
+    const modalBackdrop = document.getElementById("task-modal");
+    const inputTitle = document.getElementById("input-task-title");
+    const inputDesc = document.getElementById("input-task-desc");
+
+    function openTaskModal(dayIdx, taskIdx) {
+      editingDay = dayIdx;
+      editingIndex = taskIdx;
+      const modalTitle = document.getElementById("modal-title");
+
+      if (taskIdx !== null) {
+        const task = routine[dayIdx][taskIdx];
+        modalTitle.textContent = `EDITAR TAREA · ${DAYS[dayIdx].toUpperCase()}`;
+        inputTitle.value = task.title;
+        inputDesc.value = task.desc || "";
+      } else {
+        modalTitle.textContent = `NUEVA TAREA · ${DAYS[dayIdx].toUpperCase()}`;
+        inputTitle.value = "";
+        inputDesc.value = "";
+      }
+
+      modalBackdrop.classList.add("active");
+      setTimeout(() => inputTitle.focus(), 50);
+    }
+
+    function closeTaskModal() {
+      modalBackdrop.classList.remove("active");
+      editingDay = null;
+      editingIndex = null;
+    }
+
+    document.getElementById("btn-cancel-task").addEventListener("click", closeTaskModal);
+    modalBackdrop.addEventListener("click", (e) => {
+      if (e.target === modalBackdrop) closeTaskModal();
+    });
+
+    document.getElementById("btn-save-task").addEventListener("click", () => {
+      const title = inputTitle.value.trim();
+      const desc = inputDesc.value.trim();
+      if (!title) {
+        inputTitle.focus();
+        return;
+      }
+
+      if (editingIndex !== null) {
+        routine[editingDay][editingIndex] = { title, desc };
+      } else {
+        routine[editingDay].push({ title, desc });
+      }
+
+      saveAll();
+      closeTaskModal();
+      renderRoutine();
+      renderTodayRoutine();
+    });
+
+    /* RENDER 3 NOTAS CON BORRADO INDIVIDUAL */
+    function renderNotes() {
+      const container = document.getElementById("notes-container");
+      container.innerHTML = "";
+
+      notes.forEach((text, idx) => {
+        const card = document.createElement("div");
+        card.className = "note-card";
+
+        card.innerHTML = `
+          <div class="note-header">
+            <span class="note-label">NOTA ${idx + 1}</span>
+            <button class="mini-btn danger" id="del-note-${idx}">Borrar</button>
+          </div>
+          <textarea class="note-textarea" id="note-area-${idx}" placeholder="Escribe aquí...">${escapeHTML(text)}</textarea>
+        `;
+
+        const textarea = card.querySelector(`#note-area-${idx}`);
+        const delBtn = card.querySelector(`#del-note-${idx}`);
+
+        textarea.addEventListener("input", () => {
+          notes[idx] = textarea.value;
+          saveAll();
+        });
+
+        delBtn.addEventListener("click", () => {
+          if (delBtn.dataset.confirm === "true") {
+            clearTimeout(confirmTimers[idx]);
+            notes[idx] = "";
+            textarea.value = "";
+            saveAll();
+            delBtn.dataset.confirm = "false";
+            delBtn.textContent = "Borrar";
+          } else {
+            delBtn.dataset.confirm = "true";
+            delBtn.textContent = "¿Confirmar?";
+            confirmTimers[idx] = setTimeout(() => {
+              delBtn.dataset.confirm = "false";
+              delBtn.textContent = "Borrar";
+            }, 3000);
+          }
+        });
+
+        container.appendChild(card);
+      });
+    }
+
+    /* NAVEGACIÓN */
+    document.querySelectorAll(".tab-btn").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll(".tab-btn").forEach((b) => b.classList.remove("active"));
+        document.querySelectorAll(".view").forEach((v) => v.classList.remove("active"));
+        btn.classList.add("active");
+        document.getElementById(btn.dataset.target).classList.add("active");
+      });
+    });
+
+    document.getElementById("btn-prev-month").addEventListener("click", () => {
+      viewMonth--;
+      if (viewMonth < 0) {
+        viewMonth = 11;
+        viewYear--;
+      }
+      renderCalendar();
+    });
+
+    document.getElementById("btn-next-month").addEventListener("click", () => {
+      viewMonth++;
+      if (viewMonth > 11) {
+        viewMonth = 0;
+        viewYear++;
+      }
+      renderCalendar();
+    });
+
+    document.getElementById("btn-today").addEventListener("click", () => {
+      const d = new Date();
+      viewYear = d.getFullYear();
+      viewMonth = d.getMonth();
+      renderCalendar();
+    });
+
+    renderCalendar();
+    renderRoutine();
+    renderNotes();
+  </script>
+</body>
+</html>
